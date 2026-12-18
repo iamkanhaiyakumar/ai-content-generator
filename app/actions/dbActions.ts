@@ -1,45 +1,17 @@
 "use server";
 
-import { db } from "@/utils/db";
-import { AIOutput } from "@/utils/schema";
-import { eq } from "drizzle-orm";
-import moment from "moment";
+import { getCurrentUserEmail, getUsageForEmail } from "@/lib/usage";
 
-export async function saveGeneratedContent(
-  formData: any,
-  slug: string,
-  aiRes: string,
-  userEmail: string
-) {
+/**
+ * Returns the signed-in user's credit usage. The user is identified on the
+ * server from the Clerk session, never from a value sent by the browser.
+ */
+export async function getUserTotalUsage(): Promise<number> {
+  const email = await getCurrentUserEmail();
+  if (!email) return 0;
+
   try {
-    const result = await db.insert(AIOutput).values({
-      formData: formData,
-      templateSlug: slug,
-      aiResponse: aiRes,
-      createdBy: userEmail,
-      createdAt: moment().format("DD/MM/YYYY"),
-    });
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error saving to DB:", error);
-    return { success: false, error: "Failed to save generated content" };
-  }
-}
-
-export async function getUserTotalUsage(userEmail: string) {
-  try {
-    const results = await db
-      .select({ aiResponse: AIOutput.aiResponse })
-      .from(AIOutput)
-      .where(eq(AIOutput.createdBy, userEmail));
-
-    let total = 0;
-    results.forEach((element) => {
-      total += Number(element.aiResponse?.length || 0);
-    });
-
-    return total;
+    return await getUsageForEmail(email);
   } catch (error) {
     console.error("Error fetching usage:", error);
     return 0;

@@ -6,101 +6,66 @@ import OutputSection from "./_components/OutputSection";
 import { TEMPLATE } from "../../_components/TemplateListSection";
 import Template from "@/app/(data)/Template";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react"; // Keep the icons import from lucide-react
-import Link from "next/link"; // Import Link from next/link
-import { chatSession } from "@/utils/AiModal";
-import { saveGeneratedContent } from "@/app/actions/dbActions";
-import { analyzeOriginality } from "@/utils/plagiarismDetector";
-import { useUser } from "@clerk/nextjs";
-
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { generateContent } from "@/app/actions/aiActions";
+import type { OriginalityResult } from "@/utils/originality";
 import { TotalUsageContext } from "@/app/(context)/TotalUsageContext";
 import { useRouter, useParams } from "next/navigation";
 
-
-
-// interface PROPS {
-//   params: {
-//     "template-slug": string;
-//   };
-// }
-
-// function CreateNewContent(props: PROPS) {
-//   const selectedTemplate: TEMPLATE | undefined = Template?.find(
-//     (items) => items.slug === props.params["template-slug"]
-//   );
+const ERROR_MESSAGES: Record<string, string> = {
+  unauthenticated: "Please sign in again to generate content.",
+  unknown_template: "This template does not exist.",
+  invalid_input: "Please fill in the required fields.",
+  generation_failed: "The AI could not generate a response. Please try again.",
+};
 
 function CreateNewContent() {
   const params = useParams();
+  const templateSlug = String(params["template-slug"] ?? "");
 
   const selectedTemplate: TEMPLATE | undefined = Template?.find(
-    (items) => items.slug === params["template-slug"]
+    (items) => items.slug === templateSlug
   );
 
   const [loading, setLoading] = useState(false);
   const [aiOutput, setAiOutput] = useState<string>("");
-  const [originalityResult, setOriginalityResult] = useState<any>(null);
-  const { user } = useUser();
+  const [originalityResult, setOriginalityResult] =
+    useState<OriginalityResult | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const router = useRouter();
-  const { totalUsage } = useContext(TotalUsageContext);
-  const [userSubscription, setUserSubscription] = useState(false);
-  
+  const { setTotalUsage } = useContext(TotalUsageContext);
+
   /**
-   * Used to generate  content from AI 
-   * @param formData 
-   * @returns 
+   * Generates content on the server. The prompt, the credit limit check,
+   * the Gemini call and the database write all happen in the server action.
    */
-
-
-
-  const GenerateAIContent = async (formData: any) => {
-      if(totalUsage>=100000&&!userSubscription){
-          console.log('Please upgrade your plan');
-          router.push('/dashboard/billing');
-          return;
-      }
+  const GenerateAIContent = async (formData: Record<string, string>) => {
     setLoading(true);
     setOriginalityResult(null);
+    setErrorMessage(null);
 
     try {
-      const SelectedPrompt = selectedTemplate?.aiPrompt || "";
-      const { tone, ...promptData } = formData;
-      const toneInstruction = tone ? ` Use a ${tone} tone.` : "";
-      const FinalAIPrompt =
-        JSON.stringify(promptData) + ", " + SelectedPrompt + toneInstruction;
+      const result = await generateContent(templateSlug, formData);
 
-      const result = await chatSession.sendMessage(FinalAIPrompt);
-      const aiResponse = await result.response.text();
+      if (!result.ok) {
+        if (typeof result.totalUsage === "number") setTotalUsage?.(result.totalUsage);
+        if (result.error === "limit_reached") {
+          router.push("/dashboard/billing");
+          return;
+        }
+        setErrorMessage(ERROR_MESSAGES[result.error] ?? "Something went wrong.");
+        return;
+      }
 
-      setAiOutput(aiResponse);
-
-      const originality = await analyzeOriginality(aiResponse);
-      setOriginalityResult(originality);
-
-      console.log("Content originality score:", originality.score);
-      console.log("Plagiarism risk level:", originality.riskLevel);
-
-      await SaveInDb(formData, selectedTemplate?.slug, aiResponse);
+      setAiOutput(result.output);
+      setOriginalityResult(result.originality);
+      setTotalUsage?.(result.totalUsage);
     } catch (error) {
       console.error("Error generating AI content:", error);
-      setOriginalityResult(null);
+      setErrorMessage("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const SaveInDb = async (formData: any, slug: any, aiRes: string) => {
-    try {
-      const userEmail = user?.primaryEmailAddress?.emailAddress || "Unknown";
-      const result = await saveGeneratedContent(formData, slug, aiRes, userEmail);
-
-      if (result.success) {
-        console.log("Successfully saved to DB");
-      } else {
-        console.error(result.error);
-      }
-    } 
-    catch (error) {
-      console.error("Error saving to DB:", error);
     }
   };
 
@@ -112,6 +77,12 @@ function CreateNewContent() {
           <ArrowLeft /> Back
         </Button>
       </Link>
+
+      {errorMessage && (
+        <p role="alert" className="mt-5 rounded-md border border-red-300 bg-red-50 p-3 text-red-700">
+          {errorMessage}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 p-5">
         {/* Form Section */}

@@ -1,15 +1,13 @@
 import Template from "@/app/(data)/Template";
-import { Button } from "@/components/ui/button";
 import { db } from "@/utils/db";
 import { AIOutput } from "@/utils/schema";
-import { currentUser } from "@clerk/nextjs/server";
+import { getCurrentUserEmail } from "@/lib/usage";
 import { desc, eq } from "drizzle-orm";
 import Image from "next/image";
 import React from "react";
-import { TEMPLATE as TEMPLATE_LIST } from "@/app/dashboard/_components/TemplateListSection";
+import CopyButton from "./_components/CopyButton";
 
 export interface HISTORY {
-  [x: string]: any;
   id: number;
   formData: string;
   aiResponse: string;
@@ -18,43 +16,39 @@ export interface HISTORY {
   createdAt: string;
 }
 
-async function History() {
-  const user = await currentUser();
-
-  const LOCAL_TEMPLATE = [
-    { slug: "template1", name: "Template 1", icon: "/icon1.png" },
-    { slug: "template2", name: "Template 2", icon: "/icon2.png" },
-  ];
-
-
-  
-  // Fetching the history list from the database
-  const HistoryList: HISTORY[] = (await db
-    .select({
-      id: AIOutput.id,
-      formData: AIOutput.formData,
-      aiResponse: AIOutput.aiResponse,
-      createdAt: AIOutput.createdAt,
-      templateSlug: AIOutput.templateSlug, // Corrected the typo here
-      createdBy: AIOutput.createdBy,
-    })
-    .from(AIOutput)
-    .where(eq(AIOutput.createdBy, user?.primaryEmailAddress?.emailAddress ?? ""))
-    .orderBy(desc(AIOutput.createdAt))
-  ).map(item => ({
-    ...item,
-    aiResponse: item.aiResponse ?? "",
-    createdAt: item.createdAt ?? ""
-  }));
-
-  // Function to get the template name and icon by its slug
-  const GetTemplateData = (slug: string) => {
-    const template = LOCAL_TEMPLATE.find((item) => item?.slug === slug);
-    return {
-      name: template?.name || "Unknown Template",
-      icon: template?.icon || "/default-icon.png" // Ensure this property exists
-    };
+// Look up the template's name and icon by its slug
+function getTemplateData(slug: string) {
+  const template = Template.find((item) => item.slug === slug);
+  return {
+    name: template?.name || "Unknown Template",
+    icon: template?.icon || "/logo.svg",
   };
+}
+
+async function History() {
+  const email = await getCurrentUserEmail();
+
+  // Only the signed-in user's history, newest first
+  const HistoryList: HISTORY[] = email
+    ? (
+        await db
+          .select({
+            id: AIOutput.id,
+            formData: AIOutput.formData,
+            aiResponse: AIOutput.aiResponse,
+            createdAt: AIOutput.createdAt,
+            templateSlug: AIOutput.templateSlug,
+            createdBy: AIOutput.createdBy,
+          })
+          .from(AIOutput)
+          .where(eq(AIOutput.createdBy, email))
+          .orderBy(desc(AIOutput.id))
+      ).map((item) => ({
+        ...item,
+        aiResponse: item.aiResponse ?? "",
+        createdAt: item.createdAt ?? "",
+      }))
+    : [];
 
   return (
     <div className="m-5 p-5 border rounded-lg bg-white">
@@ -69,30 +63,20 @@ async function History() {
       </div>
 
       {HistoryList.length > 0 ? (
-        HistoryList?.map((item: HISTORY) => {
-          const { name, icon } = GetTemplateData(item.templateSlug);
+        HistoryList.map((item) => {
+          const { name, icon } = getTemplateData(item.templateSlug);
           return (
-            <div key={item?.id} className="grid grid-cols-7 my-5 py-3 px-3 border-b">
+            <div key={item.id} className="grid grid-cols-7 my-5 py-3 px-3 border-b">
               <h2 className="col-span-2 flex gap-2 items-center">
-                <Image
-                  src={icon}
-                  width={25}
-                  height={25}
-                  alt={name}
-                />
+                <Image src={icon} width={25} height={25} alt={name} />
                 {name}
               </h2>
-              <h2 className="col-span-2 line-clamp-3">{item?.aiResponse}</h2>
-              <h2>{new Date(item?.createdAt).toLocaleDateString()}</h2>
-              <h2>{item?.aiResponse?.split(" ").length}</h2>
+              <h2 className="col-span-2 line-clamp-3">{item.aiResponse}</h2>
+              {/* createdAt is stored as DD/MM/YYYY text */}
+              <h2>{item.createdAt}</h2>
+              <h2>{item.aiResponse.split(/\s+/).filter(Boolean).length}</h2>
               <h2>
-                <Button
-                  variant="ghost"
-                  className="text-primary"
-                  onClick={() => navigator.clipboard.writeText(item?.aiResponse)}
-                >
-                  Copy
-                </Button>
+                <CopyButton text={item.aiResponse} />
               </h2>
             </div>
           );
