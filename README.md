@@ -44,14 +44,17 @@ AI Content Generator is a web-based application built using **Next.js** and **Ty
 
 - **React**: A JavaScript library for building user interfaces.
 - **Next.js**: A React framework for server-side rendering and static site generation.
-- **Gemini**: (Add a short description of its use in your project).
+- **Google Gemini**: Generates the content and the originality review. Called only from server actions, so the API key never reaches the browser.
+- **Neon Postgres + Drizzle ORM**: Stores each user's generation history and credit usage.
 - **Clerk**: Authentication and user management made simple.
 - **TailwindCSS**: A utility-first CSS framework for rapid UI development.
 - **TypeScript**: A typed superset of JavaScript that adds static typing.
 
 ## 💻Features 
 
-- AI-driven content generation.
+- AI-driven content generation from 40+ templates (blogs, social posts, code, emails and more), with a tone selector.
+- AI-estimated originality review of each result.
+- Per-user history and a credit limit enforced on the server.
 - Scalable and efficient automated content workflows.
 - Server-side rendering and static site generation using Next.js.
 - Integrated user management and authentication via Clerk.
@@ -63,7 +66,7 @@ AI Content Generator is a web-based application built using **Next.js** and **Ty
 1. *Clone this repository to your local machine:*
 
    ```
-   git clone https://github.com/your-username/ai-content-generator.git
+   git clone https://github.com/iamkanhaiyakumar/ai-content-generator.git
    cd ai-content-generator
    ```
 2. *Install the required dependencies:*
@@ -72,9 +75,9 @@ AI Content Generator is a web-based application built using **Next.js** and **Ty
    ```
 
 3. *Setup environment variables*
-Create a .env.local file in the root directory and add the following values:
+Copy `.env.example` to `.env.local` in the root directory and fill in the values (see the NeonDB, Clerk and Gemini setup below):
    ```
-   SOCKET_IO_SERVER_URL=http://localhost:3001
+   cp .env.example .env.local
    ```
 4. *Run the application*
 For development:
@@ -109,30 +112,47 @@ npm start
 
 
 
-## .env.local
- 1. NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="your NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
- 2. CLERK_SECRET_KEY="your-CLERK_SECRET_KEY"
+## Getting a Gemini API key
+1. Go to [Google AI Studio](https://aistudio.google.com/app/apikey) and create an API key.
+2. Add it to `.env.local` as `GEMINI_API_KEY`.
 
- 3. DATABASE_URL = "neonDB datbase url"
+> ⚠️ Do **not** prefix it with `NEXT_PUBLIC_`. Variables with that prefix are bundled into the browser code, where anyone can read them.
+
+## .env.local
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="your-clerk-publishable-key"
+CLERK_SECRET_KEY="your-clerk-secret-key"
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/dashboard
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/dashboard
+DATABASE_URL="your-neon-database-url"
+GEMINI_API_KEY="your-gemini-api-key"
+# Optional: defaults to gemini-2.5-flash
+# GEMINI_MODEL="gemini-2.5-flash"
+```
+
+After setting `DATABASE_URL`, create the table with:
+```
+npm run db:push
+```
 
 
 
 
  ## 🛠️ Contributing Guide
 
-We welcome contributions to the **videocall webapp** project! To contribute:
+We welcome contributions to the **AI Content Generator** project! To contribute:
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature-name`)
 3. Commit your changes (`git commit -am 'Add new feature'`)
 4. Push to the branch (`git push origin feature-name`)
 5. Create a new Pull Request
 
-Please refer to the [CONTRIBUTING.md](CONTRIBUTING.md) for more detailed information.
+Please refer to the [CONTRIBUTING.md](CONTRIBUTING%20.md) for more detailed information.
 
 
 ## 💪 Outreach
 
-HelpOps-Hub is proudly part of global initiatives engaging with passionate developers and open-source enthusiasts worldwide:
+AI Content Generator is proudly part of global initiatives engaging with passionate developers and open-source enthusiasts worldwide:
 
  <table>
   <tr>
