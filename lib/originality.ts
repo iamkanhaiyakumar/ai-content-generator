@@ -41,8 +41,15 @@ ${content.substring(0, SAMPLE_CHARS)}
     });
     const parsed = JSON.parse(raw);
 
-    const score = Math.round(Math.min(10, Math.max(0, Number(parsed.score))));
-    if (Number.isNaN(score)) return null;
+    // Accept decimal strings from the model, but don't coerce null or arrays to scores.
+    const rawScore = parsed?.score;
+    const numericScore =
+      typeof rawScore === "string" && /^-?\d+(?:\.\d+)?$/.test(rawScore.trim())
+        ? Number(rawScore)
+        : rawScore;
+    if (!Number.isFinite(numericScore)) return null;
+
+    const score = Math.round(Math.min(10, Math.max(0, numericScore)));
 
     const riskLevel = RISK_LEVELS.includes(parsed.riskLevel)
       ? (parsed.riskLevel as OriginalityResult["riskLevel"])
