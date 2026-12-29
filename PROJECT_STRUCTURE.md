@@ -3,7 +3,7 @@
 <!-- START_STRUCTURE -->
 ```
 ├── CODE_OF_CONDUCT.md
-├── CONTRIBUTING .md
+├── CONTRIBUTING.md
 ├── Dockerfile
 ├── LICENSE
 ├── PROJECT_STRUCTURE.md
