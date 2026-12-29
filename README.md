@@ -147,7 +147,7 @@ We welcome contributions to the **AI Content Generator** project! To contribute:
 4. Push to the branch (`git push origin feature-name`)
 5. Create a new Pull Request
 
-Please refer to the [CONTRIBUTING.md](CONTRIBUTING%20.md) for more detailed information.
+Please refer to the [CONTRIBUTING.md](CONTRIBUTING.md) for more detailed information.
 
 
 ## 💪 Outreach
